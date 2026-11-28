@@ -129,12 +129,15 @@ var last=ops.length-1;while(last>=0&&(ops[last].op=='ins'))last--;
 var endJ=0,t,o;
 for(t=0;t<=last;t++){o=ops[t];var w0=p0+o.j;
 if(o.op=='ok'||o.op=='m2'||o.op=='m3'||o.op=='sp'){for(j=o.j;j<o.nj;j++)if(s.st[p0+j]!=2)s.st[p0+j]=1;endJ=o.nj}
-else if(o.op=='sub'){if(commit){s.st[w0]=2}endJ=commit?o.nj:o.j}
+else if(o.op=='sub'){s.st[w0]=2;endJ=o.nj}
 else if(o.op=='del'){if(commit&&s.st[w0]==0)s.st[w0]=3;endJ=commit?o.nj:o.j}}
 /* trailing deletions/subs after the last confirmed match are not judged yet */
 var lastOk=-1;for(t=0;t<=last;t++){o=ops[t];if(o.op=='ok'||o.op=='m2'||o.op=='m3'||o.op=='sp')lastOk=t}
 if(commit&&lastOk>=0){for(t=lastOk+1;t<=last;t++){o=ops[t];if(o.op=='del'&&s.st[p0+o.j]==3)s.st[p0+o.j]=0;if(o.op=='sub'&&false){}}
 endJ=ops[lastOk].nj;for(t=lastOk+1;t<=last;t++){o=ops[t];if(o.op=='sub')endJ=o.nj}}
+/* heard-but-wrong at the tail: a real word that fits nothing near the next expected words goes red right away */
+var tail=[],q;for(t=ops.length-1;t>=0&&ops[t].op=='ins';t--)tail.unshift(ops[t]);
+if(lastOk>=0||last<0||ops.length){var gotRed=0;for(q=0;q<tail.length&&q<2&&p0+endJ<n;q++){var tk=toks[tail[q].i];if(tk.length>=3&&sim(tk,p0+endJ)==0&&(p0+endJ+1>=n||sim(tk,p0+endJ+1)==0)&&(p0+endJ+2>=n||sim(tk,p0+endJ+2)==0)&&!(p0+endJ>0&&sim(tk,p0+endJ-1)>0)){s.st[p0+endJ]=2;(s.tl=s.tl||[]).push(p0+endJ);endJ++}else break}}
 s.i=p0+endJ;s.nz=0;return s}
 function reds(s){var c=0,t;for(t=0;t<s.st.length;t++)if(s.st[t]==2)c++;return c}
 function paint(s){var els=tx.querySelectorAll('.w'),ok=0,bad=0,unk=0,t;
@@ -146,8 +149,9 @@ function finish(bad,unk){if(listening)stop(true);ms.textContent=bad?'خلّصت 
 function render(day){var d=VERSES[day];words=[];var h='';
 d.verses.forEach(function(v){v.w.forEach(function(w){var nn=norm(w[1]);if(nn){h+='<span class="w">'+w[0]+'</span> ';words.push({n:nn,v:vars(w[1])})}else h+='<span class="mk">'+w[0]+'</span> '});h+='<span class="vn">﴿'+v.n+'﴾</span> '});
 tx.innerHTML=h;$('st-t').textContent='سمّع الورد - اليوم '+d.ar+' ('+d.range+')'}
-function commit(){if(!S)return;if(sess.length>consumed){S=align(S0,prep(sess),true);consumed=sess.length}paint(S)}
-function show(){var d=copy(S);if(sess.length>consumed)d=align(S0,prep(sess),false);paint(d)}
+function keep(prev,nx){var t;for(t=0;t<prev.st.length;t++)if(prev.st[t]==2&&t>=S0.i&&!(prev.tl&&prev.tl.indexOf(t)>=0))nx.st[t]=2;if(nx.i<prev.i&&listening&&0)nx.i=prev.i;return nx}
+function commit(){if(!S)return;if(sess.length>consumed){S=keep(S,align(S0,prep(sess),true));consumed=sess.length}paint(S)}
+function show(){var d=copy(S);if(sess.length>consumed)d=keep(S,align(S0,prep(sess),false));paint(d)}
 function reset(){clearTimeout(timer);if(rec){try{rec.onend=null;rec.abort()}catch(e){}rec=null}listening=false;finished=false;sess=[];consumed=0;S=fresh();S0=copy(S);go.textContent='ابدأ التسميع';go.className='';ms.textContent='';paint(S)}
 function start(){if(!SR){ms.textContent='المتصفح ده مش بيدعم التعرف على الصوت. افتح الصفحة في Chrome أو Safari (مش جوه تطبيق انستجرام).';return}
 if(listening){stop();return}
